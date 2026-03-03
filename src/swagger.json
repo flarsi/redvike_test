@@ -1,0 +1,308 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Redvike Reservations API",
+    "description": "REST API for amenity reservations management",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "Local development"
+    }
+  ],
+  "paths": {
+    "/api/reservations": {
+      "get": {
+        "summary": "Get reservations by amenity and date",
+        "description": "Returns all bookings for a given amenity on a given day, sorted by start time ascending.",
+        "tags": ["Reservations"],
+        "parameters": [
+          {
+            "name": "amenityId",
+            "in": "query",
+            "required": true,
+            "description": "Amenity object ID",
+            "schema": { "type": "integer", "example": 1 }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "description": "Timestamp of the day (ms, hour 00:00)",
+            "schema": { "type": "integer", "example": 1592611200000 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of reservations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/ReservationByAmenity" }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reservations/users/{userId}": {
+      "get": {
+        "summary": "Get user reservations grouped by day",
+        "description": "Returns all bookings for a user grouped by date.",
+        "tags": ["Reservations"],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "description": "User ID",
+            "schema": { "type": "integer", "example": 97 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reservations grouped by date (YYYY-MM-DD keys)",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UserReservationsGrouped" }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid userId",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/csv/parse": {
+      "post": {
+        "summary": "Parse CSV file to JSON",
+        "description": "Accepts a CSV file upload and returns parsed JSON. Requires authentication.",
+        "tags": ["CSV"],
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "CSV file to parse"
+                  }
+                },
+                "required": ["file"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Parsed CSV data as JSON array",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No file uploaded",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "summary": "Register a new user",
+        "tags": ["Auth"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AuthRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "User created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "integer" },
+                    "username": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing fields or password too short",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "409": {
+            "description": "Username already exists",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "summary": "Login and receive JWT token",
+        "tags": ["Auth"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AuthRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "JWT token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing fields",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "ReservationByAmenity": {
+        "type": "object",
+        "properties": {
+          "reservationId": { "type": "integer", "example": 1 },
+          "userId": { "type": "integer", "example": 97 },
+          "startTime": { "type": "string", "example": "10:00" },
+          "duration": { "type": "integer", "example": 300 },
+          "amenityName": { "type": "string", "example": "Mitel Networks Corporation" }
+        }
+      },
+      "UserReservationsGrouped": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "array",
+          "items": { "$ref": "#/components/schemas/UserReservation" }
+        },
+        "example": {
+          "2020-06-20": [
+            {
+              "reservationId": 1,
+              "amenityId": 1,
+              "amenityName": "Mitel Networks Corporation",
+              "startTime": "10:00",
+              "endTime": "15:00",
+              "duration": 300
+            }
+          ]
+        }
+      },
+      "UserReservation": {
+        "type": "object",
+        "properties": {
+          "reservationId": { "type": "integer" },
+          "amenityId": { "type": "integer" },
+          "amenityName": { "type": "string" },
+          "startTime": { "type": "string" },
+          "endTime": { "type": "string" },
+          "duration": { "type": "integer" }
+        }
+      },
+      "AuthRequest": {
+        "type": "object",
+        "required": ["username", "password"],
+        "properties": {
+          "username": { "type": "string", "example": "john" },
+          "password": { "type": "string", "example": "secret123" }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": { "type": "string" }
+        }
+      }
+    }
+  }
+}
